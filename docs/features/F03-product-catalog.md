@@ -60,7 +60,7 @@ Product (aggregate root)
 | GET | `/api/v1/products?ids=a,b,c` | Batch fetch (cards for recommendations and wishlist) |
 | GET | `/api/v1/products?category=&brand=&sort=&page=` | Simple Mongo listing (Phase 1 only; replaced by search in Phase 2) |
 
-**Admin (`catalog:write`)**
+**Admin (reads: `catalog:read` or `catalog:write`; all other methods: `catalog:write`)**
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -154,7 +154,7 @@ Document modelling (embedding variants), schema-on-read validation, Mongo transa
 
 Status: backend Phase 1 is implemented in `services/catalog` (AC-1, 2, 3, 5, 6 and the backend half of AC-4). Where it differs from or refines the text above:
 
-- **Auth.** Every `/api/v1/admin/*` endpoint (reads included) needs `perm:catalog:write`. `catalog:read` is not seeded in identity and the spec has no read-only role, so there is no separate read permission. Catalog validates the identity JWT itself (JWKS) and the gateway requires authentication on the admin routes.
+- **Auth.** Reads under `/api/v1/admin/*` (every GET: products, categories, brands, lists and by-id) need `catalog:read` **or** `catalog:write` (write implies read, so tokens issued before `catalog:read` existed keep working). Every non-GET admin endpoint (create, update, delete, options, variants, images, publish, unpublish, archive) needs `catalog:write`, enforced by default-deny (any non-GET route under the admin group requires write, so a new mutation cannot be reached with read-only access). Seeding: `catalog:read` goes to Support (read-only back-office access) and, via the Support set, to Admin, which also keeps `catalog:write`; Customer has neither. Identity migration `AddCatalogReadPermission`. Access tokens carry permissions as claims, so a Support user who logged in before the migration only gets `catalog:read` after logging in again; Admins are unaffected because `catalog:write` implies read. Catalog validates the identity JWT itself (JWKS) and the gateway requires authentication on the admin routes. Code: `Catalog.Api/CatalogPolicies.cs`; tests `F03_Perm_*`.
 - **If-Match is mandatory** on every mutating admin product call (details, options, variants, images, publish, unpublish, archive) and on category and brand updates. Missing header: 428 `CATALOG_IF_MATCH_REQUIRED`. Stale version: 412 `CATALOG_VERSION_MISMATCH`. Every successful admin response (including variant delete) returns the whole product and the new `ETag`. The ETag is `"<version>"`.
 - **Status codes.** `CATALOG_PUBLISH_REQUIREMENTS_NOT_MET` is 422 with `errors` keyed `variants`, `images`, `description`, `primaryCategoryId`. Duplicate SKU or slug is 409. `CATALOG_INVALID_ATTRIBUTES` is 400 with `errors["attributes.<key>"]`. A published product is re-checked against BR-05 after every change, so removing its last image or active variant is rejected with the same 422.
 - **Transitions.** Draft to Published (publish), Published to Draft (unpublish), Draft or Published to Archived (archive, final). Anything else is 409 `CATALOG_INVALID_TRANSITION`.
@@ -174,5 +174,5 @@ Status: backend Phase 1 is implemented in `services/catalog` (AC-1, 2, 3, 5, 6 a
 - **Caching:** `use cache` with `cacheLife({stale:30, revalidate:60, expire:300})` and tags `category-tree`, `category:{slug}`, `products`, `product:{slug}`, `product:{id}`. The backend has no `/revalidate` webhook yet, so changes appear within about 60 s. AC-4's frontend half stays open until the webhook exists.
 - **Soft 404:** unknown product or category slugs render the not-found UI with `noindex` but HTTP 200, because streaming under `cacheComponents` has already started the response.
 - **Admin** (`apps/admin`, port 3001): product list, editor (General, dynamic Attributes form, Options and Variants matrix, Images as URLs with up/down reorder, SEO), publish/unpublish/archive, categories and brands CRUD with an attribute-schema builder. Every mutation sends `If-Match`; a 412 opens a conflict dialog (AC-3).
-- **AC-8:** only Admin or Support may log in. For anyone else the new tokens are revoked and no cookie is written. Nav and pages need `catalog:write` or the Admin role, and the API enforces it (a Support user gets 403).
+- **AC-8:** only Admin or Support may log in. For anyone else the new tokens are revoked and no cookie is written. Nav and read-only pages need `catalog:read` or `catalog:write`; create, edit, publish and delete need `catalog:write`. The API enforces both: a Support user (`catalog:read` only) can list and open products, categories and brands but gets 403 on every mutation.
 - **Not built:** category tree editor with drag-reorder, bulk publish, image drag-sort, stock badge (F05), cart button (disabled until F06).

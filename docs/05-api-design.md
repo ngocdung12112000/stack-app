@@ -24,7 +24,7 @@
 |--------|----------|------|
 | `/api/v1/auth/**` | identity | Anonymous (rate-limited strictly) |
 | `/api/v1/users/**`, `/api/v1/addresses/**` | identity | Customer |
-| `/api/v1/products/**`, `/api/v1/categories/**`, `/api/v1/brands/**` | catalog | GET anonymous. Write needs `catalog:write` |
+| `/api/v1/products/**`, `/api/v1/categories/**`, `/api/v1/brands/**` | catalog | Public GET anonymous. `/api/v1/admin/**` reads need `catalog:read` or `catalog:write`, mutations need `catalog:write` |
 | `/api/v1/search/**` | search | Anonymous |
 | `/api/v1/carts/**` | cart | Anonymous (guest cart cookie) or Customer |
 | `/api/v1/orders/**` | ordering | Customer / Admin |
@@ -108,8 +108,8 @@ sequenceDiagram
 | Role | Permissions |
 |------|-------------|
 | Customer | `orders:read:own`, `orders:create`, `reviews:write:own`, `profile:*:own`, `wishlist:*:own` |
-| Support | `orders:read`, `orders:cancel`, `orders:refund`, `reviews:moderate`, `users:read` |
-| Admin | everything incl. `catalog:write`, `inventory:write`, `promotions:write`, `reports:read`, `users:write` |
+| Support | `orders:read`, `orders:cancel`, `orders:refund`, `reviews:moderate`, `users:read`, `catalog:read` (read-only admin catalog) |
+| Admin | everything incl. `catalog:read`, `catalog:write`, `inventory:write`, `promotions:write`, `reports:read`, `users:write` |
 
 Implemented as ASP.NET Core policies: `[Authorize(Policy = "perm:catalog:write")]`. A custom `IAuthorizationPolicyProvider` builds the policies from the prefix. Ownership checks happen in the application handlers (`order.CustomerId == currentUser.Id`).
 

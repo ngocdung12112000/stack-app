@@ -101,6 +101,7 @@ Delivery (Phase 1): Kafka does not exist yet, so the three events are only writt
   - Logout is a route handler (`POST /api/auth/logout`) for the same cookie-path reason.
 - Header shows the user menu (Avatar + DropdownMenu) or Login/Register buttons.
 - Admin app: only users with the `Admin` or `Support` role can log in (checked after login, otherwise "Not authorised").
+- **Seeded permissions** (`IdentitySeed`, table `role_permissions`): Customer `orders:read:own, orders:create, reviews:write:own, profile:*:own, wishlist:*:own`; Support `orders:read, orders:cancel, orders:refund, reviews:moderate, users:read, catalog:read`; Admin = Support plus `users:write, catalog:write, inventory:write, promotions:write, reports:read`. `catalog:read` was added by migration `AddCatalogReadPermission` (additive insert for Support and Admin). The access token is a snapshot of the permissions at issue time, so users who logged in before that migration need a fresh login to get `catalog:read` (Admin keeps working meanwhile through `catalog:write`, which catalog treats as implying read). Tests: `F01_Perm_*`.
 
 ## 7. Non-functional
 

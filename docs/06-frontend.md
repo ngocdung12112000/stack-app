@@ -52,13 +52,13 @@ app/
 │   ├── checkout/pay/[orderId]/page.tsx # Redirect to / embed the mock PSP
 │   └── checkout/result/[orderId]/page.tsx  # Polls/subscribes to order status
 ├── (account)/account/
-│   ├── page.tsx                        # Overview
+│   ├── page.tsx                        # Profile (view + edit dialog, F02)
 │   ├── orders/page.tsx, orders/[id]/page.tsx
 │   ├── addresses/page.tsx
 │   ├── wishlist/page.tsx
 │   ├── reviews/page.tsx
 │   ├── notifications/page.tsx
-│   └── security/page.tsx               # Change password, sessions
+│   └── security/page.tsx               # Change password, sessions, delete account (F02)
 ├── (auth)/
 │   ├── login/page.tsx, register/page.tsx
 │   ├── forgot-password/page.tsx, reset-password/page.tsx
