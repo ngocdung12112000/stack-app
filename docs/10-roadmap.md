@@ -69,8 +69,8 @@ gantt
 
 **New tech:** Kafka, Outbox/Inbox, Elasticsearch, Redis data structures, gRPC.
 
-- [ ] Kafka + Kafka UI in compose (done 2026-12-01: single-node KRaft behind the `messaging` compose profile, Kafka UI on :8085, topics + `.retry.1m` + `.dlq` created by `kafka-init`). Still open: `BuildingBlocks.Messaging` with Outbox relay and idempotent consumer
-- [ ] Catalog publishes product events
+- [x] Kafka + Kafka UI in compose (done 2026-12-01: single-node KRaft behind the `messaging` compose profile, Kafka UI on :8085, topics + `.retry.1m` + `.dlq` created by `kafka-init`). `BuildingBlocks.Messaging` with Outbox relay and idempotent consumer done 2026-12-02 (identity publishes; no real consumer service yet)
+- [x] Catalog publishes product events (MongoDB outbox; no consumer yet)
 - [ ] **F04** Search service: ES index, consumer, search API with facets, autocomplete. Category pages switch to ES
 - [ ] **F05** Inventory: stock per SKU, admin adjust, `stock-changed` events, gRPC `CheckStock`
 - [ ] **F06** Cart in Redis: guest + user, merge on login, price refresh from `price-changed` events

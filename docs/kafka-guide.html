@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka for Beginners: Animated Guide</title>
+<style>
+:root {
+  --bg:#f4f6f8; --panel:#fff; --ink:#17202a; --muted:#5a6876; --line:#d5dce3; --slot:#eef1f4;
+  --accent:#3d4a9e; --accent-soft:#e7e9f7; --ok:#2f7a3a; --bad:#b3262e; --warn:#9a5b00;
+  --c0:#0b6e8a; --c1:#b4530f; --c2:#7a3e93; --c3:#2f7a3a; --code:#17202a; --code-ink:#e3e9ee;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace; --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#0f1419; --panel:#161d24; --ink:#e3e9ee; --muted:#93a2b0; --line:#2a343e; --slot:#1d2630;
+    --accent:#9aa6ee; --accent-soft:#1f2442; --ok:#77c785; --bad:#f07a80; --warn:#e0b050;
+    --c0:#4fb8d6; --c1:#f0a066; --c2:#cf99e4; --c3:#77c785; --code:#0a0e12; --code-ink:#e3e9ee; color-scheme:dark; }
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 var(--sans); }
+.wrap { max-width:1000px; margin:0 auto; padding:28px 16px 60px; }
+h1 { font-size:clamp(28px,5vw,44px); line-height:1.1; margin:0 0 8px; letter-spacing:-.02em; }
+.lead { color:var(--muted); margin:0; max-width:62ch; font-size:16px; }
+nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); margin:18px 0 8px; padding:8px 0; display:flex; gap:6px; overflow-x:auto; }
+nav a { white-space:nowrap; font-size:13px; text-decoration:none; color:var(--ink); border:1px solid var(--line); background:var(--panel); border-radius:20px; padding:3px 11px; }
+nav a:hover { border-color:var(--accent); color:var(--accent); }
+section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; margin-top:18px; scroll-margin-top:56px; }
+h2 { margin:0 0 6px; font-size:22px; }
+h2 small { font:700 12px var(--mono); color:var(--accent); margin-right:8px; }
+p { max-width:68ch; margin:8px 0; }
+code { font:13px var(--mono); background:var(--accent-soft); padding:1px 5px; border-radius:3px; overflow-wrap:anywhere; }
+pre { background:var(--code); color:var(--code-ink); padding:12px 14px; border-radius:6px; overflow-x:auto; font:12.5px/1.6 var(--mono); }
+.key { border:1px solid var(--accent); background:var(--accent-soft); border-radius:6px; padding:10px 14px; margin-top:12px; }
+.key b { color:var(--accent); }
+.stage { border:1px dashed var(--line); border-radius:8px; padding:14px; margin-top:12px; background:var(--bg); }
+.row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.ctrl { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+button { font:600 13px var(--sans); border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 13px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--accent); }
+button:disabled { opacity:.4; cursor:default; }
+button.p { background:var(--accent); border-color:var(--accent); color:var(--panel); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.box { border:2px solid var(--line); border-radius:8px; background:var(--panel); padding:10px 12px; text-align:center; min-width:112px; transition:border-color .2s, transform .2s, opacity .3s; }
+.box b { display:block; font-size:14px; } .box span { font-size:12px; color:var(--muted); display:block; }
+.box.hit { border-color:var(--accent); transform:scale(1.05); }
+.box.dead { border-color:var(--bad); opacity:.45; }
+.box.idle { border-style:dashed; opacity:.6; }
+.flow { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:center; }
+@media (max-width:640px) { .flow { grid-template-columns:1fr; } }
+.part { display:grid; grid-template-columns:34px minmax(0,1fr); gap:8px; align-items:center; margin:6px 0; }
+.part > i { font:700 12px var(--mono); font-style:normal; color:var(--muted); }
+.log { display:flex; gap:4px; overflow-x:auto; padding:3px; min-height:48px; }
+.cell { flex:0 0 46px; height:42px; border-radius:5px; background:var(--slot); display:flex; flex-direction:column; align-items:center; justify-content:center; font:700 11px var(--mono); border:2px solid transparent; position:relative; transition:border-color .2s, opacity .3s; }
+.cell em { font-style:normal; font-weight:400; font-size:9.5px; color:var(--muted); }
+.cell.new { animation:pop .45s ease; }
+.cell.read { opacity:.45; }
+.cell.next { border-color:var(--accent); }
+.cell.gone { opacity:.2; text-decoration:line-through; }
+@keyframes pop { from { transform:scale(.3); } 60% { transform:scale(1.15); } to { transform:scale(1); } }
+.msg { position:absolute; z-index:20; pointer-events:none; color:#fff; font:700 11px var(--mono); border-radius:12px; padding:3px 9px; white-space:nowrap; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+@media (prefers-color-scheme:dark) { .msg { color:#0f1419; } }
+.say { margin-top:10px; min-height:3.2em; font-size:13.5px; border-left:3px solid var(--accent); padding:4px 10px; }
+.chip { display:inline-block; font:700 11px var(--mono); border:1px solid currentColor; border-radius:10px; padding:0 8px; margin:2px 3px 0 0; }
+table { border-collapse:collapse; width:100%; font-size:13.5px; }
+th, td { text-align:left; border-bottom:1px solid var(--line); padding:7px 10px 7px 0; vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.tw { overflow-x:auto; }
+details { border-bottom:1px solid var(--line); padding:8px 0; }
+summary { cursor:pointer; font-weight:600; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+@media (max-width:640px) { .two { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kafka for beginners</h1>
+  <p class="lead">Press the buttons and watch the messages move. Each section teaches one idea. The last sections show how StackShop uses it.</p>
+
+  <nav>
+    <a href="#s1">1 Why</a><a href="#s2">2 Basics</a><a href="#s3">3 Partitions</a><a href="#s4">4 Offsets</a><a href="#s5">5 Groups</a><a href="#s6">6 Brokers</a><a href="#s7">7 Duplicates</a><a href="#s8">8 Errors</a><a href="#s9">9 Outbox</a><a href="#s10">10 Retention</a><a href="#s11">StackShop</a><a href="#s12">Try it</a><a href="#s13">Words</a>
+  </nav>
+
+  <section id="s1">
+    <h2><small>01</small>Why do we need Kafka?</h2>
+    <p>A user registers. The email service, the analytics service and others want to know. Compare two ways.</p>
+    <div class="stage">
+      <div class="flow">
+        <div class="box" id="w-src"><b>identity</b><span>user registers</span></div>
+        <div style="text-align:center"><div class="box" id="w-k" style="display:inline-block"><b>Kafka</b><span>keeps the event</span></div></div>
+        <div style="display:grid;gap:8px">
+          <div class="box" id="w-a"><b>notification</b><span>send email</span></div>
+          <div class="box" id="w-b"><b>analytics</b><span>count signups</span></div>
+          <div class="box" id="w-c"><b>new service</b><span>added later</span></div>
+        </div>
+      </div>
+      <div class="say" id="w-say">Choose a way.</div>
+      <div class="ctrl"><button id="w-direct">Without Kafka (direct calls)</button><button class="p" id="w-kafka">With Kafka</button></div>
+    </div>
+    <div class="key"><b>Remember:</b> Kafka is a shared <b>logbook</b>. The sender writes "this happened" once. Anyone interested reads it when they are ready. The sender does not know who reads.</div>
+  </section>
+
+  <section id="s2">
+    <h2><small>02</small>The basic picture</h2>
+    <p>A <b>producer</b> writes messages. A <b>topic</b> is a named log that stores them. A <b>consumer</b> reads them. Reading does <b>not</b> delete a message.</p>
+    <div class="stage">
+      <div class="flow">
+        <div class="box" id="b-p"><b>Producer</b><span>identity service</span></div>
+        <div style="min-width:0"><span class="chip">topic: identity.user-events</span><div class="log" id="b-log"></div></div>
+        <div class="box" id="b-c"><b>Consumer</b><span id="b-cs">waiting</span></div>
+      </div>
+      <div class="say" id="b-say">Press "Send a message".</div>
+      <div class="ctrl"><button class="p" id="b-send">Send a message</button><button id="b-auto">Auto play</button></div>
+    </div>
+  </section>
+
+  <section id="s3">
+    <h2><small>03</small>Partitions and keys</h2>
+    <p>A topic is split into <b>partitions</b>, so several consumers can work at once. Each message can have a <b>key</b>. Kafka hashes the key to pick the partition, so <b>the same key always goes to the same partition</b>.</p>
+    <div class="stage">
+      <div class="row" style="margin-bottom:8px">
+        <span>Send an event for:</span>
+        <button data-user="anna">user anna</button><button data-user="bob">user bob</button><button data-user="carl">user carl</button><button data-user="dina">user dina</button><button data-user="">no key</button>
+      </div>
+      <div class="box" id="k-p" style="display:inline-block"><b>Producer</b><span>hash(key) picks a partition</span></div>
+      <div id="k-parts"></div>
+      <div class="say" id="k-say">Send "anna" several times. Watch where it lands.</div>
+      <div class="ctrl"><button id="k-reset">Clear</button></div>
+    </div>
+    <div class="key"><b>Ordering rule:</b> Kafka keeps order <b>only inside one partition</b>. StackShop uses the aggregate id (user id, product id, order id) as the key, so all events of one order stay in order.</div>
+  </section>
+
+  <section id="s4">
+    <h2><small>04</small>Offsets: the bookmark</h2>
+    <p>Each message in a partition gets a number: the <b>offset</b>. A consumer saves how far it has read. This is called a <b>commit</b>. After a restart, it continues from that bookmark. It can also move the bookmark back and <b>replay</b>.</p>
+    <div class="stage">
+      <div class="log" id="o-log"></div>
+      <div class="say" id="o-say"></div>
+      <div class="ctrl"><button class="p" id="o-read">Read next</button><button id="o-add">Producer adds one</button><button id="o-replay">Replay from 0</button></div>
+    </div>
+  </section>
+
+  <section id="s5">
+    <h2><small>05</small>Consumer groups</h2>
+    <p>Consumers with the same <b>group id</b> share the work: <b>each partition goes to exactly one consumer in the group</b>. A different group gets its own full copy.</p>
+    <div class="stage">
+      <b>Topic with 3 partitions</b>
+      <div class="row" id="g-parts" style="margin:8px 0"></div>
+      <b>Group "search"</b> <span style="color:var(--muted)">(shares the work)</span>
+      <div class="row" id="g-cons" style="margin:8px 0"></div>
+      <b>Group "analytics"</b> <span style="color:var(--muted)">(independent, reads everything)</span>
+      <div class="row" style="margin:8px 0"><div class="box" id="g-an"><b>analytics-1</b><span>P0, P1, P2</span></div></div>
+      <div class="say" id="g-say"></div>
+      <div class="ctrl"><button class="p" id="g-add">Add a consumer</button><button id="g-del">Remove a consumer</button><button id="g-send">Send 6 messages</button></div>
+    </div>
+    <div class="key"><b>Remember:</b> Moving partitions between consumers is a <b>rebalance</b>. With 3 partitions, a 4th consumer in the same group has nothing to do. Partition count is the limit of parallel work.</div>
+  </section>
+
+  <section id="s6">
+    <h2><small>06</small>Brokers and replication</h2>
+    <p>A <b>broker</b> is one Kafka server. A <b>cluster</b> has several. Each partition is copied to other brokers. One copy is the <b>leader</b> (handles writes and, normally, reads). The others are <b>followers</b>.</p>
+    <div class="stage">
+      <div class="row" id="r-brokers" style="justify-content:center"></div>
+      <div class="say" id="r-say"></div>
+      <div class="ctrl"><button class="p" id="r-write">Write a message</button><button id="r-kill">Stop the leader</button><button id="r-fix">Restart all</button></div>
+    </div>
+    <div class="key"><b>Safe settings:</b> <code>replication factor 3</code>, <code>acks=all</code> and <code>min.insync.replicas=2</code> mean a write is confirmed only after at least 2 copies have it. Your local StackShop has <b>one</b> broker, so it has no spare copy. The 3-broker setup is planned for Kubernetes.</div>
+  </section>
+
+  <section id="s7">
+    <h2><small>07</small>Why messages can arrive twice</h2>
+    <p>A consumer first does the work, then commits the offset. If it crashes in between, Kafka sends the message again. This is <b>at-least-once</b> delivery. The fix is the <b>inbox</b>: remember which message ids are already done.</p>
+    <div class="stage">
+      <div class="flow">
+        <div class="box" id="d-k"><b>Kafka</b><span>msg #42, offset not committed</span></div>
+        <div style="text-align:center"><div class="box" id="d-c" style="display:inline-block"><b>Consumer</b><span id="d-state">ready</span></div></div>
+        <div class="box" id="d-db"><b>Database</b><span id="d-count">emails sent: 0</span></div>
+      </div>
+      <div class="say" id="d-say">Run both and compare the email count.</div>
+      <div class="ctrl"><button id="d-bad">Crash without inbox</button><button class="p" id="d-good">Crash with inbox</button></div>
+    </div>
+  </section>
+
+  <section id="s8">
+    <h2><small>08</small>When processing fails: retry and DLQ</h2>
+    <p>One broken message must not block all the others. StackShop retries in the process, then parks the message in a <b>retry topic</b>, and finally in the <b>dead letter queue (DLQ)</b> for a human to check.</p>
+    <div class="stage">
+      <div class="row" style="justify-content:space-between">
+        <div class="box" id="e-main"><b>main topic</b><span>identity.user-events</span></div>
+        <div class="box" id="e-con"><b>consumer</b><span id="e-cs">ready</span></div>
+        <div class="box" id="e-retry"><b>retry topic</b><span>.retry.1m</span></div>
+        <div class="box" id="e-dlq"><b>DLQ</b><span id="e-dc">.dlq: 0 messages</span></div>
+      </div>
+      <div class="say" id="e-say">Pick a kind of message.</div>
+      <div class="ctrl"><button class="p" id="e-ok">Good message</button><button id="e-temp">Temporary error (recovers)</button><button id="e-long">Error that stays</button><button id="e-poison">Poison (bad data)</button></div>
+    </div>
+    <div class="key"><b>Side effect:</b> a retried message can arrive <b>after</b> newer messages with the same key. A handler must ignore old (stale) data.</div>
+  </section>
+
+  <section id="s9">
+    <h2><small>09</small>The outbox: never lose an event</h2>
+    <p>Saving to the database and sending to Kafka are two separate systems. If one fails, they disagree. So the service writes the data <b>and</b> the event into the database in one transaction. A <b>relay</b> sends it to Kafka later.</p>
+    <div class="stage">
+      <div class="row" style="justify-content:space-between">
+        <div class="box" id="x-s"><b>Service</b><span>register user</span></div>
+        <div class="box" id="x-db"><b>Database</b><span id="x-rows">users + outbox_messages</span></div>
+        <div class="box" id="x-r"><b>Relay</b><span>reads unsent rows</span></div>
+        <div class="box" id="x-k"><b>Kafka</b><span id="x-ks">up</span></div>
+      </div>
+      <div class="say" id="x-say">Try it with Kafka up, then with Kafka down.</div>
+      <div class="ctrl"><button class="p" id="x-go">Register a user</button><button id="x-toggle">Stop Kafka</button></div>
+    </div>
+  </section>
+
+  <section id="s10">
+    <h2><small>10</small>How long are messages kept?</h2>
+    <div class="two">
+      <div class="stage"><b>Retention by time</b><p>Old messages are removed after a set time, read or not. StackShop event topics keep 7 days, retry topics 1 day, DLQs 14 days.</p></div>
+      <div class="stage"><b>Compaction</b><p>Kafka keeps at least the <b>latest value for each key</b>. Good for "current state" topics such as <code>catalog.product-snapshot</code>.</p></div>
+    </div>
+    <div class="stage">
+      <div class="log" id="c-log"></div>
+      <div class="ctrl"><button class="p" id="c-run">Compact</button><button id="c-reset">Reset</button></div>
+    </div>
+  </section>
+
+  <section id="s11">
+    <h2><small>11</small>Kafka in StackShop</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Topic (created locally)</th><th>Partitions</th><th>Key</th></tr></thead>
+      <tbody>
+        <tr><td><code>identity.user-events</code></td><td>3</td><td>userId</td></tr>
+        <tr><td><code>catalog.product-events</code></td><td>6</td><td>productId</td></tr>
+        <tr><td><code>catalog.product-snapshot</code> (compacted)</td><td>6</td><td>productId</td></tr>
+      </tbody>
+    </table></div>
+    <p>The two event topics also have a <code>.retry.1m</code> and a <code>.dlq</code> topic. More topics (orders, payments, stock) are added with their services.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Setting in the code</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>Acks = All</code></td><td>Wait until the in-sync copies have the message.</td></tr>
+        <tr><td><code>EnableIdempotence = true</code></td><td>A producer retry does not write the same message twice.</td></tr>
+        <tr><td><code>EnableAutoCommit = false</code></td><td>Commit by hand, only after the message is handled or parked.</td></tr>
+        <tr><td><code>AutoOffsetReset = Earliest</code></td><td>A new group starts from the oldest stored message.</td></tr>
+        <tr><td><code>AllowAutoCreateTopics = false</code></td><td>Topics come only from the init script.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Code: <code>stackshop-backend/building-blocks/BuildingBlocks.Messaging/</code> (folders <code>Kafka</code>, <code>Outbox</code>, <code>Consumers</code>). Topics: <code>stackshop-infra/local/init/kafka/create-topics.sh</code>.</p>
+    <p><b>Kafka or another broker?</b> Kafka carries <b>events</b> ("OrderPaid happened"). RabbitMQ carries <b>jobs</b> ("send this email"). SQS carries <b>incoming webhooks</b> and long export jobs.</p>
+  </section>
+
+  <section id="s12">
+    <h2><small>12</small>Try it on your machine</h2>
+    <p>Run these in the <code>stackshop-infra</code> folder, with Docker running.</p>
+    <p>Start Kafka and Kafka UI:</p>
+    <pre>docker compose -f local/compose.yml --profile messaging up -d</pre>
+    <p>Open Kafka UI at <code>http://localhost:8085</code>. Create your own practice topic, so you do not add test data to real topics:</p>
+    <pre>docker compose -f local/compose.yml exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic playground --partitions 3</pre>
+    <p>Terminal 1, read messages:</p>
+    <pre>docker compose -f local/compose.yml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic playground --group me --property print.key=true --property print.partition=true</pre>
+    <p>Terminal 2, type lines like <code>anna:hello</code>:</p>
+    <pre>docker compose -f local/compose.yml exec kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic playground --property parse.key=true --property key.separator=:</pre>
+    <p>Then start a second consumer with the same <code>--group me</code> and watch the partitions being shared.</p>
+  </section>
+
+  <section id="s13">
+    <h2><small>13</small>Words and quick questions</h2>
+    <div class="tw"><table>
+      <tbody>
+        <tr><td><b>Message / event</b></td><td>One record: key, value, headers, time.</td></tr>
+        <tr><td><b>Topic</b></td><td>A named log of messages.</td></tr>
+        <tr><td><b>Partition</b></td><td>One ordered slice of a topic.</td></tr>
+        <tr><td><b>Offset</b></td><td>Position of a message in a partition.</td></tr>
+        <tr><td><b>Producer / consumer</b></td><td>Writes / reads messages.</td></tr>
+        <tr><td><b>Consumer group</b></td><td>Consumers that share the partitions.</td></tr>
+        <tr><td><b>Lag</b></td><td>How many messages the group has not yet processed. Growing lag means the consumer is too slow or stuck.</td></tr>
+        <tr><td><b>Broker / cluster</b></td><td>One server / all servers.</td></tr>
+        <tr><td><b>KRaft</b></td><td>Kafka manages its own cluster data. Older setups needed ZooKeeper.</td></tr>
+        <tr><td><b>DLQ</b></td><td>Parking place for messages that could not be processed.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Check yourself</h3>
+    <details><summary>Does reading a message delete it?</summary><p>No. Retention or compaction removes messages, not reading.</p></details>
+    <details><summary>A topic has 6 partitions and the group has 8 consumers. What happens?</summary><p>6 consumers work, 2 wait idle.</p></details>
+    <details><summary>Are all messages in a topic in order?</summary><p>No. Only messages in the same partition.</p></details>
+    <details><summary>Why do we need an inbox?</summary><p>A message can be delivered again. The inbox stops the work from happening twice.</p></details>
+    <details><summary>Why not send to Kafka directly from the request?</summary><p>The database save and the send could disagree. The outbox makes them one transaction.</p></details>
+  </section>
+</div>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var wait = function (ms) { return new Promise(function (r) { setTimeout(r, calm ? Math.min(ms, 150) : ms); }); };
+
+/* Moves a labelled dot from one element to another. */
+function fly(from, to, label, color, ms) {
+  var a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  var d = document.createElement("div");
+  d.className = "msg"; d.textContent = label; d.style.background = color || "var(--accent)";
+  document.body.appendChild(d);
+  var w = d.offsetWidth / 2, h = d.offsetHeight / 2;
+  var x1 = a.left + a.width / 2 - w + scrollX, y1 = a.top + a.height / 2 - h + scrollY;
+  var x2 = b.left + b.width / 2 - w + scrollX, y2 = b.top + b.height / 2 - h + scrollY;
+  d.style.left = x1 + "px"; d.style.top = y1 + "px";
+  var an = d.animate([{ transform: "translate(0,0)" }, { transform: "translate(" + (x2 - x1) + "px," + (y2 - y1) + "px)" }],
+    { duration: calm ? 1 : (ms || 800), easing: "ease-in-out", fill: "forwards" });
+  return an.finished.then(function () { d.remove(); to.classList.add("hit"); setTimeout(function () { to.classList.remove("hit"); }, 350); });
+}
+function cell(text, sub, color) {
+  var c = document.createElement("div");
+  c.className = "cell new"; c.innerHTML = text + "<em>" + sub + "</em>";
+  if (color) c.style.borderBottomColor = color;
+  return c;
+}
+/* Runs one animation at a time per section: disables that section's buttons meanwhile. */
+function guard(sectionId, fn) {
+  return async function () {
+    var btns = $(sectionId).querySelectorAll("button");
+    btns.forEach(function (b) { b.disabled = true; });
+    try { await fn.apply(this, arguments); } finally { btns.forEach(function (b) { b.disabled = false; }); }
+  };
+}
+var COL = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)"];
+
+/* 1 why */
+$("w-direct").onclick = guard("s1", async function () {
+  var s = $("w-say"); $("w-c").classList.add("idle"); $("w-k").classList.add("idle");
+  s.textContent = "identity calls each service itself and waits.";
+  await fly($("w-src"), $("w-a"), "call", COL[0]);
+  $("w-b").classList.add("dead"); s.textContent = "analytics is down. The call fails. Registration is slow or fails too.";
+  await fly($("w-src"), $("w-b"), "call ✕", "var(--bad)"); await wait(1800);
+  s.textContent = "To add a new service, you must change identity.";
+  await wait(1500); $("w-b").classList.remove("dead"); $("w-c").classList.remove("idle"); $("w-k").classList.remove("idle");
+});
+$("w-kafka").onclick = guard("s1", async function () {
+  var s = $("w-say"); $("w-b").classList.add("dead"); $("w-c").classList.add("idle");
+  s.textContent = "identity writes one event to Kafka and is finished.";
+  await fly($("w-src"), $("w-k"), "UserRegistered");
+  await fly($("w-k"), $("w-a"), "event", COL[0]);
+  s.textContent = "analytics is down. Nothing breaks. The event waits in Kafka."; await wait(1500);
+  $("w-b").classList.remove("dead"); s.textContent = "analytics is back and reads the event.";
+  await fly($("w-k"), $("w-b"), "event", COL[1]);
+  $("w-c").classList.remove("idle"); s.textContent = "A new service can subscribe later. identity does not change.";
+  await fly($("w-k"), $("w-c"), "event", COL[2]);
+});
+
+/* 2 basics */
+var bn = 0, auto = null, bbusy = false;
+async function bsend() {
+  if (bbusy) return; bbusy = true;
+  var n = bn++, log = $("b-log");
+  $("b-say").textContent = "1. The producer sends message " + n + ".";
+  await fly($("b-p"), log, "msg " + n);
+  var c = cell("msg " + n, "offset " + n); log.appendChild(c); log.scrollLeft = log.scrollWidth;
+  $("b-say").textContent = "2. Kafka appends it to the end of the topic.";
+  await wait(600);
+  await fly(c, $("b-c"), "msg " + n, COL[0]);
+  c.classList.add("read"); $("b-cs").textContent = "processed msg " + n;
+  $("b-say").textContent = "3. The consumer reads it. The message stays in the topic (shown faded).";
+  while (log.children.length > 8) log.firstChild.remove();
+  bbusy = false;
+}
+$("b-send").onclick = bsend;
+$("b-auto").onclick = function () {
+  if (auto) { clearInterval(auto); auto = null; this.textContent = "Auto play"; }
+  else { bsend(); auto = setInterval(function () { if (!document.hidden) bsend(); }, 2600); this.textContent = "Stop"; }
+};
+
+/* 3 partitions */
+var kc = [0, 0, 0], rr = 0, USERS = { anna: 0, bob: 1, carl: 2, dina: 1 };
+function kreset() {
+  kc = [0, 0, 0]; rr = 0; $("k-parts").innerHTML = "";
+  for (var i = 0; i < 3; i++) $("k-parts").insertAdjacentHTML("beforeend", '<div class="part"><i>P' + i + '</i><div class="log" id="k-l' + i + '"></div></div>');
+}
+document.querySelectorAll("[data-user]").forEach(function (b) {
+  b.onclick = guard("s3", async function () {
+    var u = b.dataset.user, p = u ? USERS[u] : rr++ % 3, log = $("k-l" + p), color = u ? COL[Object.keys(USERS).indexOf(u)] : "var(--muted)";
+    await fly($("k-p"), log, u || "no key", color, 600);
+    log.appendChild(cell(u || "–", "off " + kc[p]++, color)); log.scrollLeft = log.scrollWidth;
+    $("k-say").textContent = u ? 'Key "' + u + '" → partition ' + p + ". It will always go there." + (u === "dina" ? " (bob shares this partition: different keys can share one.)" : "")
+      : "No key: messages are spread over partitions, so there is no order between them.";
+  });
+});
+$("k-reset").onclick = kreset; kreset();
+
+/* 4 offsets */
+var olen = 6, opos = 0;
+function odraw(newOne) {
+  var l = $("o-log"); l.innerHTML = "";
+  for (var i = 0; i < olen; i++) {
+    var c = cell("msg", "offset " + i); if (!(newOne && i === olen - 1)) c.classList.remove("new");
+    if (i < opos) c.classList.add("read"); if (i === opos) c.classList.add("next"); l.appendChild(c);
+  }
+  $("o-say").textContent = "Committed offset: " + opos + " (the next message to read). Lag: " + (olen - opos) + (opos === olen ? ". All caught up." : ".");
+  $("o-read").disabled = opos >= olen; $("o-add").disabled = olen >= 14;
+}
+$("o-read").onclick = function () { opos++; odraw(); };
+$("o-add").onclick = function () { olen++; odraw(true); $("o-log").scrollLeft = 9999; };
+$("o-replay").onclick = function () { opos = 0; odraw(); $("o-say").textContent += " The same messages can be read again."; };
+odraw();
+
+/* 5 groups */
+var gn = 1;
+for (var i = 0; i < 3; i++) $("g-parts").insertAdjacentHTML("beforeend", '<div class="box" id="g-p' + i + '" style="border-color:' + COL[i] + '"><b>P' + i + "</b></div>");
+function owner(p) { return p % gn; }
+function gdraw() {
+  var h = "";
+  for (var c = 0; c < gn; c++) {
+    var own = [0, 1, 2].filter(function (p) { return owner(p) === c; });
+    h += '<div class="box' + (own.length ? "" : " idle") + '" id="g-c' + c + '"><b>search-' + (c + 1) + "</b><span>" +
+      (own.length ? own.map(function (p) { return '<i class="chip" style="font-style:normal;color:' + COL[p] + '">P' + p + "</i>"; }).join("") : "idle") + "</span></div>";
+  }
+  $("g-cons").innerHTML = h;
+  $("g-say").textContent = gn === 1 ? "One consumer reads all 3 partitions." : gn <= 3 ? gn + " consumers share 3 partitions." : "4 consumers, 3 partitions: one consumer is idle.";
+  $("g-add").disabled = gn >= 4; $("g-del").disabled = gn <= 1;
+}
+$("g-add").onclick = function () { gn++; gdraw(); $("g-say").textContent = "Rebalance! " + $("g-say").textContent; };
+$("g-del").onclick = function () { gn--; gdraw(); $("g-say").textContent = "A consumer left. Rebalance! " + $("g-say").textContent; };
+$("g-send").onclick = async function () {
+  var btn = guard("s5", async function () {
+    for (var m = 0; m < 6; m++) {
+      var p = m % 3;
+      fly($("g-p" + p), $("g-c" + owner(p)), "m" + m, COL[p], 900);
+      fly($("g-p" + p), $("g-an"), "m" + m, COL[p], 900);
+      await wait(450);
+    }
+    await wait(700);
+    $("g-say").textContent = "Each message went to one consumer in search, and also to analytics.";
+  });
+  await btn(); var t = $("g-say").textContent; gdraw(); $("g-say").textContent = t;
+};
+gdraw();
+
+/* 6 brokers */
+var alive = [true, true, true], leader = 0, copies = [0, 0, 0];
+function rdraw() {
+  $("r-brokers").innerHTML = [0, 1, 2].map(function (i) {
+    return '<div class="box' + (alive[i] ? "" : " dead") + '" id="r-b' + i + '"><b>Broker ' + (i + 1) + "</b><span>" +
+      (!alive[i] ? "stopped" : i === leader ? "★ LEADER of P0" : "follower") + "</span><span>messages: " + copies[i] + "</span></div>";
+  }).join("");
+}
+function rbtn() { var n = alive.filter(Boolean).length; $("r-kill").disabled = n <= 1; }
+$("r-write").onclick = async function () {
+  await guard("s6", async function () {
+    if (alive.filter(Boolean).length < 2) { $("r-say").textContent = "Only 1 copy is alive. With min.insync.replicas=2, Kafka rejects the write. It prefers no write over an unsafe write."; return; }
+    $("r-say").textContent = "The producer writes to the leader.";
+    await fly($("r-write"), $("r-b" + leader), "msg"); copies[leader]++; rdraw();
+    var f = [0, 1, 2].filter(function (i) { return alive[i] && i !== leader; });
+    $("r-say").textContent = "Followers copy it.";
+    await Promise.all(f.map(function (i) { return fly($("r-b" + leader), $("r-b" + i), "copy", COL[1]); }));
+    f.forEach(function (i) { copies[i]++; }); rdraw();
+    $("r-say").textContent = "Confirmed. The in-sync copies all have the message.";
+  })(); rbtn();
+};
+$("r-kill").onclick = function () {
+  alive[leader] = false; leader = alive.indexOf(true); rdraw(); rbtn();
+  $("r-say").textContent = "The leader stopped. A follower with all confirmed messages became the new leader. Nothing confirmed is lost.";
+};
+$("r-fix").onclick = function () {
+  alive = [true, true, true]; var m = Math.max.apply(null, copies); copies = [m, m, m]; rdraw(); rbtn();
+  $("r-say").textContent = "Brokers are back and catch up with the leader.";
+};
+rdraw(); $("r-say").textContent = "Write a message, then stop the leader.";
+
+/* 7 duplicates */
+async function dup(inbox) {
+  var sent = 0, s = $("d-say"), c = $("d-c");
+  function count(extra) { $("d-count").textContent = "emails sent: " + sent + (extra || ""); }
+  count(); s.textContent = "1. Kafka delivers message #42."; await fly($("d-k"), c, "#42");
+  $("d-state").textContent = "working"; s.textContent = "2. The consumer sends the email" + (inbox ? " and saves id #42 in the inbox." : ".");
+  await fly(c, $("d-db"), "email", COL[3]); sent++; count(inbox ? " | inbox: #42" : ""); await wait(900);
+  c.classList.add("dead"); $("d-state").textContent = "CRASHED"; s.textContent = "3. Crash before the offset commit."; await wait(1600);
+  c.classList.remove("dead"); $("d-state").textContent = "restarted"; s.textContent = "4. Kafka delivers #42 again."; await fly($("d-k"), c, "#42 again", "var(--warn)");
+  await wait(600);
+  if (inbox) { s.textContent = "5. #42 is already in the inbox. Skip it and commit. One email. ✓"; $("d-state").textContent = "skipped duplicate"; }
+  else { await fly(c, $("d-db"), "email", "var(--bad)"); sent++; count(); s.textContent = "5. No memory of #42, so the user gets the same email twice. ✕"; $("d-state").textContent = "committed"; }
+}
+$("d-bad").onclick = guard("s7", function () { return dup(false); });
+$("d-good").onclick = guard("s7", function () { return dup(true); });
+
+/* 8 errors */
+var dead = 0;
+async function proc(kind) {
+  var s = $("e-say"), con = $("e-con"), st = $("e-cs");
+  st.textContent = "processing"; await fly($("e-main"), con, "msg");
+  if (kind === "ok") { st.textContent = "done ✓"; s.textContent = "Success. Save the inbox row and commit the offset."; return; }
+  if (kind === "poison") { s.textContent = "The data is invalid. Retrying cannot help. Straight to the DLQ."; await fly(con, $("e-dlq"), "poison", "var(--bad)"); }
+  else {
+    var delays = ["100 ms", "500 ms", "2 s"];
+    for (var i = 0; i < 3; i++) { st.textContent = "failed, retry " + (i + 1); s.textContent = "In-process retry " + (i + 1) + " after " + delays[i] + "."; await wait(800); }
+    s.textContent = "Still failing. Move a copy to the retry topic, commit, and continue with other messages.";
+    await fly(con, $("e-retry"), "copy", "var(--warn)"); await wait(900);
+    s.textContent = "About 1 minute later (shortened here), it is read again."; await fly($("e-retry"), con, "retry", "var(--warn)");
+    if (kind === "temp") { st.textContent = "done ✓"; s.textContent = "The database is back. Success."; return; }
+    s.textContent = "It still fails (the real code retries in process again first). Send it to the DLQ."; await wait(700);
+    await fly(con, $("e-dlq"), "dead", "var(--bad)");
+  }
+  $("e-dc").textContent = ".dlq: " + (++dead) + (dead === 1 ? " message" : " messages"); st.textContent = "ready";
+}
+["ok", "temp", "long", "poison"].forEach(function (k) { $("e-" + k).onclick = guard("s8", function () { return proc(k); }); });
+
+/* 9 outbox */
+var up = true, pending = 0;
+function xrows() { $("x-rows").textContent = "unsent outbox rows: " + pending; }
+async function relay() {
+  while (pending > 0 && up) {
+    await fly($("x-db"), $("x-r"), "row", COL[2]); await fly($("x-r"), $("x-k"), "event", COL[0]);
+    pending--; xrows(); $("x-say").textContent = "Kafka confirmed. The relay marks the row as processed.";
+  }
+}
+$("x-go").onclick = guard("s9", async function () {
+  $("x-say").textContent = "One transaction: insert user + insert outbox row.";
+  await fly($("x-s"), $("x-db"), "user + event"); pending++; xrows(); await wait(700);
+  if (up) await relay(); else $("x-say").textContent = "Kafka is down. The user is still registered. The row waits safely in the database.";
+});
+$("x-toggle").onclick = guard("s9", async function () {
+  up = !up; $("x-toggle").textContent = up ? "Stop Kafka" : "Start Kafka"; $("x-ks").textContent = up ? "up" : "DOWN"; $("x-k").classList.toggle("dead", !up);
+  $("x-say").textContent = up ? "Kafka is back. The relay sends the waiting rows." : "Kafka is stopped. Now register a user.";
+  if (up) await relay();
+});
+
+/* 10 compaction */
+var CD = [["p1", "$10"], ["p2", "$20"], ["p1", "$12"], ["p3", "$5"], ["p2", "$18"], ["p1", "$15"]];
+function cdraw() { $("c-log").innerHTML = ""; CD.forEach(function (m) { var c = cell(m[0], m[1]); c.classList.remove("new"); $("c-log").appendChild(c); }); $("c-run").disabled = false; }
+$("c-run").onclick = function () {
+  var seen = {};
+  for (var i = CD.length - 1; i >= 0; i--) { if (seen[CD[i][0]]) $("c-log").children[i].classList.add("gone"); else { seen[CD[i][0]] = 1; $("c-log").children[i].classList.add("next"); } }
+  this.disabled = true;
+};
+$("c-reset").onclick = cdraw; cdraw();
+</script>
+</body>
+</html>

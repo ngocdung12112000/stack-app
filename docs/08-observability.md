@@ -59,7 +59,7 @@ Exporters for infrastructure:
 | `stackshop_search_requests_total` / `_duration_seconds` | counter / histogram | has_results | search |
 | `stackshop_emails_sent_total` | counter | template, outcome | notification |
 | `stackshop_cache_requests_total` | counter | cache, result (hit/miss) | catalog, gateway |
-| `stackshop_outbox_pending` | gauge | service | all MySQL services |
+| `outbox_pending_messages`, `outbox_publish_duration_seconds`, `outbox_publish_failures_total` | gauge, histogram, counter | none (use `job`) | services with an outbox relay (identity today) |
 | `stackshop_messages_consumed_total` | counter | broker, topic/queue, outcome | all consumers |
 | `stackshop_message_handle_duration_seconds` | histogram | broker, topic/queue | all consumers |
 
@@ -88,7 +88,9 @@ Ownership: services emit metrics (code in `stackshop-backend` / `stackshop-front
 | PodCrashLooping | `increase(kube_pod_container_status_restarts_total[15m]) > 3` | 0m | critical |
 | KafkaConsumerLagHigh | `sum by (consumergroup)(kafka_consumergroup_lag) > 1000` | 10m | warning |
 | DLQNotEmpty | `rabbitmq_queue_messages{queue=~".*\\.dlq"} > 0` or kafka dlq offsets increase | 5m | warning |
-| OutboxBacklog | `stackshop_outbox_pending > 500` | 5m | warning |
+| OutboxBacklog | `max by (job) (outbox_pending_messages) > 100` | 10m | warning |
+| OutboxNotDraining | pending never reaches 0 and does not fall over 10m | 5m | critical |
+| OutboxPublishFailures | `rate(outbox_publish_failures_total[5m]) > 0.02` | 10m | warning |
 | PaymentFailureSpike | `rate(stackshop_payments_total{outcome="failed"}[10m]) / rate(stackshop_payments_total[10m]) > 0.2` | 10m | critical |
 | NoOrdersInBusinessHours | `sum(increase(stackshop_orders_created_total[30m])) == 0` (time-of-day filtered) | 30m | warning |
 | RedisMemoryHigh | `redis_memory_used_bytes / redis_memory_max_bytes > 0.9` | 5m | warning |

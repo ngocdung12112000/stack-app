@@ -26,6 +26,7 @@
 }
 ```
 
+- `correlationId`, `causationId` and `traceparent` are always present and `null` when unknown. On Kafka, `id`, `type`, `source`, `correlationId`, `causationId` and `traceparent` are repeated as message headers (the optional ones only when set). *Current state:* identity fills `correlationId` with the W3C trace id of the request, not with `X-Request-Id`.
 - Serialization: JSON (System.Text.Json, camelCase). *Stretch goal:* Avro + Confluent Schema Registry.
 - Contracts live in `stackshop-backend/contracts/events/*.schema.json`. Events are backend-internal: the frontend never consumes Kafka/RabbitMQ/SQS directly. A CI step validates producers against them with contract tests.
 - **Versioning:** additive changes keep the version. Breaking changes produce a new type `.v2`, and the producer publishes both until all consumers have migrated.
@@ -36,8 +37,10 @@
 
 - Single-broker KRaft (`bitnami/kafka` or `apache/kafka`) + Kafka UI (`provectuslabs/kafka-ui`).
 - In K8s: Strimzi operator, 3 brokers, `min.insync.replicas=2`.
-- Producer: `acks=all`, `enable.idempotence=true`, `linger.ms=5`, `compression.type=lz4`.
+- Client: `Confluent.Kafka` used directly through `BuildingBlocks.Messaging`, with our own outbox relay and consumer (MassTransit is not used for Kafka).
+- Producer: `acks=all`, `enable.idempotence=true`, `linger.ms=5`, `compression.type=lz4`, `message.timeout.ms=10000` (`Kafka__MessageTimeoutMs`).
 - Consumer: `enable.auto.commit=false`. Commit **after** handling. `auto.offset.reset=earliest` for new groups.
+- Services read `Kafka__BootstrapServers` (compose: `kafka:9092`, host: `localhost:9092`). When it is empty, nothing is published or consumed and outbox rows accumulate. A missing or unreachable broker never fails start-up, requests or `/health/ready` (there is deliberately no Kafka readiness check).
 
 ### 3.2 Topics
 
@@ -62,6 +65,9 @@
 | Event type | Topic | Payload (data) |
 |-----------|-------|----------------|
 | `identity.user-registered.v1` | identity.user-events | userId, email, fullName |
+| `identity.password-reset-requested.v1` | identity.user-events | userId, email, resetToken, expiresAt (**secret**: never log the payload) |
+| `identity.user-locked.v1` | identity.user-events | userId, lockedBy, lockedAt |
+| `identity.user-deleted.v1` | identity.user-events | userId, deletedAt |
 | `catalog.product-created.v1` / `-updated.v1` | catalog.product-events | full product snapshot (for simple consumers) |
 | `catalog.product-price-changed.v1` | catalog.product-events | productId, sku, oldPrice, newPrice |
 | `catalog.product-deleted.v1` | catalog.product-events | productId |
@@ -94,7 +100,18 @@ handle(msg)
   └─ poison / validation error → publish straight to `<topic>.dlq` with error headers, commit offset
 ```
 
-The admin tool `analytics`/`ops` endpoint lists DLQ messages and can **replay** them to the original topic.
+Implementation (`BuildingBlocks.Messaging`, `AddKafkaConsumer`):
+
+- The group id and the inbox `consumer` value are the consumer name (normally the service). A second consumer in group `<name>.retry` reads `<topic>.retry.1m`. It pauses a partition until the head message is due and keeps polling, so the delay never blocks the source topic.
+- A message goes through the retry topic **once** (with the same 3 in-process retries), then to `<topic>.dlq`.
+- Retry topics are shared by every group of the source topic, so each copy carries `x-consumer` and only that group reprocesses it.
+- Copies keep key, value and headers, plus `x-original-topic`, `x-original-partition`, `x-original-offset`, `x-consumer`, `x-error-kind` (`poison` / `transient` / `transient-exhausted`), `x-error-type`, `x-error-message` (truncated), `x-failed-at`, and on retry topics `x-retry-round` and `x-retry-not-before`.
+- Poison = invalid envelope, data that does not deserialize, or a handler throwing `PoisonMessageException`. Every other exception is treated as transient. Event types without a handler are skipped and committed.
+- If publishing to the retry or dead-letter topic fails, the offset is not committed and the message is read again.
+- A retried message can arrive after newer messages with the same key, so handlers must ignore stale state.
+- Metrics: `stackshop_messages_consumed_total{broker,topic,outcome}` (`success` / `duplicate` / `ignored` / `retry` / `dead_letter`) and `stackshop_message_handle_duration_seconds{broker,topic}`.
+
+The admin tool `analytics`/`ops` endpoint lists DLQ messages and can **replay** them to the original topic. A replayed message reaches every group of that topic; the inbox skips those that already handled it.
 
 ## 4. RabbitMQ
 
@@ -143,13 +160,29 @@ Local: LocalStack container. Queues are created by the init script `stackshop-in
 ## 6. Transactional Outbox implementation
 
 1. The command handler changes aggregates. Domain events are collected on the aggregate.
-2. The EF `SaveChangesInterceptor` maps domain events → integration events and inserts them into `outbox_messages` **in the same transaction**.
+2. The EF `SaveChangesInterceptor` maps domain events → integration events and inserts them into `outbox_messages` **in the same transaction**. *(Identity differs: its handlers add the integration event through an `IOutbox` port, saved by the same `SaveChanges`.)*
 3. `OutboxRelay : BackgroundService` runs every 500ms (or uses MySQL binlog CDC via Debezium as a *stretch goal*):
    - `SELECT ... WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 100 FOR UPDATE SKIP LOCKED`
    - Produce to Kafka (await delivery report) → set `processed_at`.
 4. Cleanup job: delete processed rows older than 7 days.
 
-Metrics: `outbox_pending_messages` (gauge), `outbox_publish_duration_seconds`, `outbox_publish_failures_total`.
+Relay rules (`BuildingBlocks.Messaging`, `AddMySqlOutboxRelay<TContext>`):
+
+- **One active relay per schema.** Each cycle first takes the MySQL named lock `GET_LOCK('<db>:outbox-relay', 0)`. Other replicas stand by. `SKIP LOCKED` alone would let a second replica publish a later event of an aggregate before an earlier one. Adding replicas therefore adds failover, not publish throughput.
+- The batch transaction is **READ COMMITTED**, so holding it during a slow or failing publish does not block requests that insert new rows.
+- Aggregates are published in parallel, the rows of one aggregate strictly one after another. The first failure stops that aggregate: `attempts + 1`, `last_error`, `next_attempt_at` = now + backoff (1 s, doubling, max 30 s). Until then the whole aggregate is left out of the batch, while other aggregates keep flowing. This needs the extra column `next_attempt_at DATETIME(6) NULL` and the indexes `(processed_at, occurred_at)` and `(processed_at, next_attempt_at)`.
+- There is no give-up and no outbox DLQ: a row that can never be published (missing topic, message too large) is retried forever and holds back its aggregate. Alert on `outbox_publish_failures_total` and `outbox_pending_messages`.
+- Delivery is at least once. Order follows `occurred_at`; two concurrent transactions on the same aggregate that commit in the opposite order of their timestamps can still be published out of order.
+
+Metrics (exposed under exactly these names, no id labels): `outbox_pending_messages` (gauge), `outbox_publish_duration_seconds` (histogram), `outbox_publish_failures_total` (counter).
+
+MongoDB services (catalog; `BuildingBlocks.Messaging.Mongo`, `AddMongoOutboxRelay`) use the same relay with these differences:
+
+- The command writes the document and the `outbox_messages` rows in one **transaction** (`MongoOutbox.AddAsync` with the session), so MongoDB must be a replica set.
+- The single active relay is a **lease document** in `outbox_locks` (60 s, renewed every 20 s while a batch is held) instead of `GET_LOCK`.
+- Order follows `occurredTicks`, because a BSON date keeps only milliseconds. Index: `(processedAt, occurredTicks)`.
+
+Catalog publishes: `product-created`, `product-updated` (full snapshot) and `product-price-changed` (one per SKU whose price changed) to `catalog.product-events`; `product-deleted` on archive; and every snapshot also to the compacted `catalog.product-snapshot` (archived products keep a snapshot with status `archived`, no tombstone). Consumers drop stale events by `data.version`. A brand rename publishes `product-updated` for each affected product (in transactions of 200, after the brand is saved; saving the brand again finishes one that failed half way); a category change does not, because the breadcrumb on a product is refreshed only when the product is saved. Products created before the outbox existed have no events yet (F04 reindex must cover them).
 
 ## 7. Saga: Checkout state machine (Ordering)
 

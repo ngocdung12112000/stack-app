@@ -156,7 +156,9 @@ outbox_messages (
   aggregate_type VARCHAR(100), aggregate_id VARCHAR(64),
   topic VARCHAR(150), event_type VARCHAR(150),
   payload JSON, headers JSON,
-  occurred_at DATETIME(6), processed_at DATETIME(6) NULL INDEX, attempts INT DEFAULT 0, last_error TEXT NULL
+  occurred_at DATETIME(6), processed_at DATETIME(6) NULL, attempts INT DEFAULT 0, last_error TEXT NULL,
+  next_attempt_at DATETIME(6) NULL,   -- retry backoff
+  INDEX (processed_at, occurred_at), INDEX (processed_at, next_attempt_at)
 )
 inbox_messages (
   message_id CHAR(36), consumer VARCHAR(100), processed_at DATETIME(6),
@@ -195,7 +197,7 @@ Migrations use **EF Core migrations** per service. They are applied by a K8s `Jo
 }
 ```
 
-Indexes (created idempotently at catalog startup): `ux_products_slug` `{slug:1}` unique; `ux_products_variants_sku` `{"variants.sku":1}` unique and **partial** (`variants.sku` of type string; an empty `variants` array would otherwise collide across products); `{categoryIds:1, status:1}`; `{"brand.id":1}`; `{"brand.slug":1, status:1}`; `{status:1, publishedAt:-1}`; `{status:1, minPrice:1}`; `{status:1, updatedAt:-1}`. `_id` is a GUID v7 stored as a string, money is Decimal128, `minPrice` is the lowest active variant price (stored for sorting), and every document has `schemaVersion` (currently 1).
+Indexes (created idempotently at catalog startup): `ux_products_slug` `{slug:1}` unique; `ux_products_variants_sku` `{"variants.sku":1}` unique and **partial** (`variants.sku` of type string; an empty `variants` array would otherwise collide across products); `{categoryIds:1, status:1}`; `{"brand._id":1}` (`ix_products_brand_ref`; the old `ix_products_brand_id` indexed a field that does not exist and can be dropped); `{"brand.slug":1, status:1}`; `{status:1, publishedAt:-1}`; `{status:1, minPrice:1}`; `{status:1, updatedAt:-1}`. `_id` is a GUID v7 stored as a string, money is Decimal128, `minPrice` is the lowest active variant price (stored for sorting), and every document has `schemaVersion` (currently 1).
 
 Other collections: `categories` (`{_id, name, slug, parentId, path (slugs root..self), level, sort, isActive, attributeSchema, version, schemaVersion}`; indexes `ux_categories_slug` unique, `{parentId, sort}`, `{path}`), `brands` (`{_id, name, slug, logoUrl, isActive, version}`; unique slug), `outbox` (same shape as the MySQL outbox. Written in a MongoDB **transaction**, which needs a replica set, even a single-node one locally), `inbox`, `wishlists` (`{_id: userId, items:[{productId, sku, addedAt}]}`).
 

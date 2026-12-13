@@ -104,6 +104,8 @@ Consumes: `review.rating-updated.v1` → sets `rating`. RabbitMQ `ImageProcessed
 
 Cache invalidation: on any write, delete `cache:product:{slug}` (and the old slug if it changed), then call the Next.js `/revalidate` webhook with tag `product:{id}`.
 
+As built (Phase 2): the events above are published through the MongoDB outbox (docs/04 section 6; schemas in the backend's `contracts/events/catalog.*`). Archive emits `product-deleted` on `product-events` and an `updated` snapshot with status `archived`. A brand rename bumps the version of each product of the brand, so an admin editing one of them gets 412 and reloads. BR-10 is done.
+
 ## 6. Frontend
 
 **Storefront**
@@ -166,7 +168,7 @@ Status: backend Phase 1 is implemented in `services/catalog` (AC-1, 2, 3, 5, 6 a
 - **Category and brand delete.** A category with sub-categories or products, or a brand with products, cannot be deleted (409); deactivate instead. Renaming a brand refreshes the denormalised reference on its products and drops their cache entries.
 - **Cache.** `cache:product:{slug}` (10 min plus up to 60 s jitter) and `cache:category-tree` (60 min). Misses take `lock:<key>` (SET NX PX 10s); other callers poll the cache for up to 3 s, then load themselves. Not-found results are not cached. Redis failures never fail a request (the catalog reads Mongo directly). Every write deletes the affected keys after the commit (old and new slug). Metric: `catalog_cache_requests_total{cache,result}`.
 - **Mongo.** Ids are GUID v7 stored as strings. Documents carry `schemaVersion` (1). Indexes are created idempotently at startup (see `docs/03-data-architecture.md` section 3.1). The unique SKU index is partial (`variants.sku` of type string) because an empty `variants` array would otherwise collide across products.
-- **Not yet done (later phases or other features):** outbox, Kafka events and `product-price-changed` (BR-10, Phase 2); gRPC `CatalogQuery`; `/api/v1/internal/products/export`; the Next.js `/revalidate` webhook (so AC-4 "PDP updates within 5 s" is backend-complete, the frontend half is open); CSV import (US-03.7); consuming `review.rating-updated.v1` and `ImageProcessed`; `CATALOG_VARIANT_HAS_STOCK` (needs the inventory service, F05; the variant delete handler has a TODO); images are plain URLs until F14.
+- **Not yet done (later phases or other features):** gRPC `CatalogQuery`; `/api/v1/internal/products/export`; the Next.js `/revalidate` webhook (so AC-4 "PDP updates within 5 s" is backend-complete, the frontend half is open); CSV import (US-03.7); consuming `review.rating-updated.v1` and `ImageProcessed`; `CATALOG_VARIANT_HAS_STOCK` (needs the inventory service, F05; the variant delete handler has a TODO); images are plain URLs until F14.
 
 ## 12. Phase 1 frontend implementation notes
 

@@ -89,7 +89,7 @@ Implementation notes (as built): passwords use ASP.NET `PasswordHasher<User>` (P
 | `identity.password-reset-requested.v1` | Forgot password → notification sends the reset email (token in payload, never logged) |
 | `identity.user-locked.v1` | Admin locks a user |
 
-Delivery (Phase 1): Kafka does not exist yet, so the three events are only written to the `outbox_messages` table (no relay). Confirmation and reset emails are sent by identity itself through an `IEmailSender` (MailKit SMTP, in-memory queue + background dispatcher, Mailpit locally). When the notification service and the outbox relay arrive (Phase 4/2), move sending there and drop the direct sender. Note `identity.user-registered.v1` does not carry the confirmation token, so notification will need it added (additive change) or a resend flow. JSON Schemas: `contracts/events/identity.*.v1.schema.json`.
+Delivery: since Phase 2 (2026-12-02) the outbox relay publishes the identity events to `identity.user-events` (see [04-messaging-and-events.md](../04-messaging-and-events.md)). In Phase 1 they were only written to `outbox_messages`. Confirmation and reset emails are sent by identity itself through an `IEmailSender` (MailKit SMTP, in-memory queue + background dispatcher, Mailpit locally). When the notification service and the outbox relay arrive (Phase 4/2), move sending there and drop the direct sender. Note `identity.user-registered.v1` does not carry the confirmation token, so notification will need it added (additive change) or a resend flow. JSON Schemas: `contracts/events/identity.*.v1.schema.json`.
 
 ## 6. Frontend
 
