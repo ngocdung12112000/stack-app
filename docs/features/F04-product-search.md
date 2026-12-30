@@ -128,8 +128,10 @@ Done: index and consumer (first slice), `GET /search/products` with post_filter 
 
 Deviations and gaps:
 - Autocomplete uses `match_bool_prefix` on `name.ac` (no `completion` suggester). Categories are returned as slugs only, because the index holds slugs and no names.
-- Attribute facets (`attributes.<key>` counts from the category schema) are not built yet. Attribute filters (`attr.ram=16`) work.
-- `/search/popular` (Redis) and the bulk indexing of events (500 messages or 1 s) are not built.
+- Attribute facets: the caller names them (`facet=ram&facet=storage`, at most 10) and gets `facets.attributes`. The web takes the names from the category's `attributeSchema`, so search does not depend on catalog for this. Only the schema of the viewed category is used.
+- `GET /search/popular` answers `{ queries: [] }` (Redis, last 7 days). Counted: a first page with results and no filter; text that looks like an e-mail or phone number is not stored.
+- `/c/[slug]` uses the same listing and filters as `/search`, so it now needs Elasticsearch, and its cards no longer show the struck-through compare-at price (the index does not hold it).
+- The bulk indexing of events (500 messages or 1 s) is not built.
 - Reindex job: built as described in [ADR-004](../adr/004-search-reindex.md). Catalog serves `GET /internal/v1/products/snapshots` (internal only), job state and the single-run lock are in Redis, a second start while one runs returns 409 `SEARCH_REINDEX_RUNNING`. api-client 0.6.0.
 - `inStock` is always false until F05 publishes stock events, so `inStock=true` returns nothing for now.
 - Products created before the catalog published events get into the index by running the reindex once.
