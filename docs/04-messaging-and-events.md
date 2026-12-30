@@ -71,8 +71,8 @@
 | `catalog.product-created.v1` / `-updated.v1` | catalog.product-events | full product snapshot (for simple consumers) |
 | `catalog.product-price-changed.v1` | catalog.product-events | productId, sku, oldPrice, newPrice |
 | `catalog.product-deleted.v1` | catalog.product-events | productId |
-| `inventory.stock-changed.v1` | inventory.stock-events | sku, available, onHand, warehouseId |
-| `inventory.low-stock.v1` | inventory.stock-events | sku, available, threshold |
+| `inventory.stock-changed.v1` | inventory.stock-events | sku, productId, available, onHand, warehouseId |
+| `inventory.low-stock.v1` | inventory.stock-events | sku, productId, available, threshold |
 | `inventory.stock-reserved.v1` | inventory.reservation-events | orderId, reservationId, expiresAt |
 | `inventory.reservation-failed.v1` | inventory.reservation-events | orderId, unavailableSkus[] |
 | `inventory.reservation-released.v1` | inventory.reservation-events | orderId, reason |
