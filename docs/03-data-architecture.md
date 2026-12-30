@@ -291,12 +291,11 @@ Rules: always set a TTL. Add random jitter (±10%) to cache TTLs to avoid stampe
 
 ### 5.2 Reindex strategy
 
-1. Create `products-v{n+1}` with the new mapping.
-2. Bulk-load it from catalog (a `search` admin endpoint triggers a full rebuild by calling catalog's paginated export API).
-3. Swap the alias `products` atomically (`_aliases` with remove + add).
-4. Delete the old index after verification.
+1. Create `products-v<timestamp>` with the new mapping and the temporary alias `products-rebuild`.
+2. Bulk-load it from catalog (a `search` admin endpoint triggers a full rebuild by calling catalog's paginated internal export API), with external versioning.
+3. In one `_aliases` request, move the alias `products` to the new index and delete the old one.
 
-Kafka consumers always write to the **alias**, so no consumer change is needed.
+Kafka consumers write to the alias `products`, and while `products-rebuild` exists also to the index behind it. Details and trade-offs: [ADR-004](adr/004-search-reindex.md).
 
 ## 6. Data consistency matrix
 

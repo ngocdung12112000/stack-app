@@ -121,3 +121,15 @@ POST products/_search
 ## 9. Learning focus
 
 Analyzers and tokenisation, mappings, bool queries vs filters, aggregations, post_filter, function_score relevance tuning, zero-downtime reindex, eventual consistency via Kafka.
+
+## 10. Implementation notes (2026-12-15)
+
+Done: index and consumer (first slice), `GET /search/products` with post_filter facets (brand, price histogram, rating), sort, paging (page x pageSize <= 1200), "Did you mean" when nothing matches, `GET /search/autocomplete`, gateway route, OpenAPI and api-client 0.5.0.
+
+Deviations and gaps:
+- Autocomplete uses `match_bool_prefix` on `name.ac` (no `completion` suggester). Categories are returned as slugs only, because the index holds slugs and no names.
+- Attribute facets (`attributes.<key>` counts from the category schema) are not built yet. Attribute filters (`attr.ram=16`) work.
+- `/search/popular` (Redis) and the bulk indexing of events (500 messages or 1 s) are not built.
+- Reindex job: built as described in [ADR-004](../adr/004-search-reindex.md). Catalog serves `GET /internal/v1/products/snapshots` (internal only), job state and the single-run lock are in Redis, a second start while one runs returns 409 `SEARCH_REINDEX_RUNNING`. api-client 0.6.0.
+- `inStock` is always false until F05 publishes stock events, so `inStock=true` returns nothing for now.
+- Products created before the catalog published events get into the index by running the reindex once.
