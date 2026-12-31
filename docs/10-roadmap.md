@@ -71,10 +71,11 @@ gantt
 
 - [x] Kafka + Kafka UI in compose (done 2026-12-01: single-node KRaft behind the `messaging` compose profile, Kafka UI on :8085, topics + `.retry.1m` + `.dlq` created by `kafka-init`). `BuildingBlocks.Messaging` with Outbox relay and idempotent consumer done 2026-12-02 (identity publishes; no real consumer service yet)
 - [x] Catalog publishes product events (MongoDB outbox; no consumer yet)
-- [ ] **F04** Search service: ES index, consumer, search API with facets, autocomplete. Category pages switch to ES (index, consumer, search API and autocomplete done 2026-12-15; reindex, popular, attribute facets and frontend open)
-- [ ] **F05** Inventory: stock per SKU, admin adjust, `stock-changed` events, gRPC `CheckStock`
+- [x] **F04** Search service: ES index, consumer, search API with facets, autocomplete. Category pages use ES (done 2026-12-30, with the zero-downtime reindex ([ADR-004](adr/004-search-reindex.md)), popular searches and attribute facets). Not built: bulk indexing of events; autocomplete returns categories as slugs only
+- [x] **F05** Inventory, Phase 2 part: stock per SKU, admin adjust and movement ledger, `stock-changed` events, gRPC `CheckStock`, stock badge, in-stock filter, local scrape, dashboard and alerts (done 2026-12-31). Reservations move to Phase 3; the cart stock warning waits for F06. Not built: CSV import, threshold editing and ledger date filter in the admin UI. K8s manifests wait for Phase 5
 - [ ] **F06** Cart in Redis: guest + user, merge on login, price refresh from `price-changed` events
-- [ ] Storefront: search page with facets, ⌘K search, cart drawer + cart page
+- [x] Storefront: search page with facets, ⌘K search (F04)
+- [ ] Storefront: cart drawer + cart page (F06)
 
 **Demo:** edit a product's price → the search result and the cart show the new price within seconds (watch the messages in Kafka UI).
 
