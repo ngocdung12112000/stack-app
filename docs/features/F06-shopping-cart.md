@@ -95,3 +95,15 @@ Errors: `CART_LINE_LIMIT`, `CART_QUANTITY_LIMIT`, `CART_SKU_UNAVAILABLE`, `CART_
 ## 10. Learning focus
 
 Redis as a primary store (data structures, TTL, Lua atomicity, persistence trade-offs), reverse indexes, BFF cookie handling, optimistic UI.
+
+## 11. Implementation notes (2027-01-01)
+
+Full design: [2027-01-01-f06-cart-design](../superpowers/specs/2027-01-01-f06-cart-design.md). Where the build differs from the text above:
+
+- Reverse index is `cart:product:{productId}` (SET of cart ids), because `product-deleted` only carries a productId. No `cart:user:{userId}` key.
+- The cart consumes `product-updated` and `product-deleted`, not `product-price-changed` (`product-updated` already has the price).
+- A price warning is acknowledged only by `GET ...?acknowledge=true` (drawer and cart page), not by the header badge read.
+- Reading the cart also calls inventory, so the "Redis only, p95 < 30ms" target does not cover reads.
+- Writes use `MULTI` with a revision condition (allowed by BR-04), not Lua. No circuit breaker yet.
+- `cid` is set by the BFF on the first cart change, not by middleware. No Sonner toast or `useOptimistic`.
+- Not built yet: coupons (F12), clear after payment / AC-5 (Phase 3), `cart.item-*` events (Phase 6).

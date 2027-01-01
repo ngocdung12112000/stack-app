@@ -1,0 +1,15 @@
+F06 cart API checks through the gateway, 2027-01-01 19:34
+PASS  Guest adds an item (catalog + inventory over gRPC)  -> SEED-909-1 x2, subtotal 65.98
+PASS  AC-1 guest cart is still there on the next visit  -> SEED-909-1 x2
+PASS  More than 10 of one item is refused  -> 409 CART_QUANTITY_LIMIT
+PASS  Change quantity  -> SEED-909-1 x3
+PASS  A header cannot name a user's cart  -> 400 CART_ID_INVALID
+PASS  Test user can sign in  -> register 201, login 200
+PASS  AC-2 merge at login keeps the larger quantity and adds the rest  -> SEED-909-1 x3, SEED-908-1 x1
+PASS  Guest cart is gone after the merge
+PASS  Remove an item  -> SEED-909-1 x3
+
+ALL PASSED
+
+Cart after restarting Redis (append-only file):
+{"lines":[{"sku":"SEED-909-1","productId":"01a27554-5b5b-77c1-963e-d3b303d7e87a","slug":"serum-vichy-mineral-89","name":"Serum Vichy Mineral 89","variantLabel":"","imageUrl":"https://placehold.co/600x600/png?text=Serum%20Vichy%20Mineral%2089","unitPrice":32.99,"quantity":2,"lineTotal":65.98,"status":"Ok"}],"subtotal":65.98,"currency":"USD","itemCount":2,"warnings":[]}

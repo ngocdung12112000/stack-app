@@ -73,9 +73,9 @@ gantt
 - [x] Catalog publishes product events (MongoDB outbox; no consumer yet)
 - [x] **F04** Search service: ES index, consumer, search API with facets, autocomplete. Category pages use ES (done 2026-12-30, with the zero-downtime reindex ([ADR-004](adr/004-search-reindex.md)), popular searches and attribute facets). Not built: bulk indexing of events; autocomplete returns categories as slugs only
 - [x] **F05** Inventory, Phase 2 part: stock per SKU, admin adjust and movement ledger, `stock-changed` events, gRPC `CheckStock`, stock badge, in-stock filter, local scrape, dashboard and alerts (done 2026-12-31). Reservations move to Phase 3; the cart stock warning waits for F06. Not built: CSV import, threshold editing and ledger date filter in the admin UI. K8s manifests wait for Phase 5
-- [ ] **F06** Cart in Redis: guest + user, merge on login, price refresh from `price-changed` events
+- [x] **F06** Cart in Redis: guest + user, merge on login, price refresh from `product-updated` events, price and stock warnings, catalog gRPC `GetSkus`, local scrape, dashboard and alerts (done 2027-01-01). Not built: coupons (F12), clear after payment (Phase 3), analytics events (Phase 6). K8s manifests wait for Phase 5
 - [x] Storefront: search page with facets, ⌘K search (F04)
-- [ ] Storefront: cart drawer + cart page (F06)
+- [x] Storefront: cart drawer + cart page (F06)
 
 **Demo:** edit a product's price → the search result and the cart show the new price within seconds (watch the messages in Kafka UI).
 
